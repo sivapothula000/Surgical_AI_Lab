@@ -10,6 +10,7 @@ import {
   ReferenceDot,
 } from 'recharts';
 import { Sliders, Crosshair, Layers, TrendingUp, Award, RotateCcw } from 'lucide-react';
+import { Link } from 'react-router-dom';
 
 const GT_BOX = { x: 140, y: 80, w: 170, h: 120 };
 
@@ -161,29 +162,59 @@ export default function MetricsLabPage() {
 
   return (
     <div className="space-y-6">
-      <div className="lab-panel p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div>
-          <h1 className="text-lg font-bold text-slate-100">Evaluation Metrics Laboratory</h1>
-          <p className="text-xs text-slate-400">
-            Interactive mathematical sandbox for IoU, Non-Maximum Suppression, Precision/Recall, PR Curves, and mAP@0.5:0.95.
-          </p>
+      <div className="lab-panel p-4 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h1 className="text-lg font-bold text-slate-100">Evaluation Metrics Laboratory</h1>
+            <p className="text-xs text-slate-400">
+              Interactive mathematical visualizations for <span className="text-slate-200">IoU</span> (Intersection over Union), <span className="text-slate-200">NMS</span> (Non-Maximum Suppression), Precision/Recall, PR curves, and <span className="text-slate-200">mAP</span> (Mean Average Precision).
+            </p>
+          </div>
+          <span className="text-[11px] font-mono px-2.5 py-1 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300 self-start sm:self-auto">
+            ILLUSTRATIVE MATH ONLY
+          </span>
         </div>
-        <span className="text-[11px] font-mono px-2.5 py-1 rounded bg-blue-500/10 border border-blue-500/30 text-blue-300 self-start sm:self-auto">
-          PEDAGOGICAL MATH SIMULATOR
-        </span>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#1E2D4A] text-[11px] font-mono">
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { href: '#iou', label: '1. IoU' },
+              { href: '#nms', label: '2. NMS' },
+              { href: '#pr-counts', label: '3. Precision & Recall' },
+              { href: '#pr-curve', label: '4. PR Curve' },
+              { href: '#map', label: '5. mAP' },
+            ].map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                className="px-2.5 py-1 rounded bg-[#060A13] border border-[#1E2D4A] text-slate-300 hover:border-cyan-500/40 hover:text-cyan-300"
+              >
+                {item.label}
+              </a>
+            ))}
+          </div>
+          <Link to="/experiments" className="text-slate-400 hover:text-cyan-300 underline underline-offset-2">
+            View imported Kaggle benchmarks on Experiments →
+          </Link>
+        </div>
       </div>
 
       {/* SECTION 1: INTERACTIVE IOU */}
-      <section className="lab-panel p-4 space-y-4">
+      <section id="iou" className="lab-panel p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1E2D4A] pb-3">
           <div className="flex items-center gap-2">
             <Crosshair className="w-4 h-4 text-cyan-400" />
             <h2 className="text-sm font-semibold text-slate-100">
-              1. Intersection over Union (IoU) — Interactive Bounding-Box Sandbox
+              1. IoU (Intersection over Union)
             </h2>
           </div>
-          <div className="font-mono text-xs px-2.5 py-1 rounded bg-[#060A13] border border-[#1E2D4A] text-cyan-300">
-            IoU = Intersection Area / Union Area
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300">
+              ILLUSTRATIVE
+            </span>
+            <div className="font-mono text-xs px-2.5 py-1 rounded bg-[#060A13] border border-[#1E2D4A] text-cyan-300">
+              IoU = Intersection / Union
+            </div>
           </div>
         </div>
 
@@ -349,17 +380,22 @@ export default function MetricsLabPage() {
       </section>
 
       {/* SECTION 2: INTERACTIVE NMS */}
-      <section className="lab-panel p-4 space-y-4">
+      <section id="nms" className="lab-panel p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1E2D4A] pb-3">
           <div className="flex items-center gap-2">
             <Layers className="w-4 h-4 text-orange-400" />
             <h2 className="text-sm font-semibold text-slate-100">
-              2. Non-Maximum Suppression (NMS) — Confidence & IoU Threshold Explorer
+              2. NMS (Non-Maximum Suppression)
             </h2>
           </div>
-          <span className="text-[11px] font-mono text-slate-400">
-            Used by YOLOv8 & YOLO11 · Not needed in RT-DETR
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300">
+              ILLUSTRATIVE
+            </span>
+            <span className="text-[11px] font-mono text-slate-400">
+              Used by YOLO · Not needed in RT-DETR
+            </span>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -451,12 +487,17 @@ export default function MetricsLabPage() {
 
       {/* SECTION 3 & 4: PRECISION / RECALL + PR CURVE */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <section className="lg:col-span-5 lab-panel p-4 space-y-4">
-          <div className="flex items-center gap-2 border-b border-[#1E2D4A] pb-3">
-            <Sliders className="w-4 h-4 text-emerald-400" />
-            <h2 className="text-sm font-semibold text-slate-100">
-              3. Precision, Recall & Confusion Counts
-            </h2>
+        <section id="pr-counts" className="lg:col-span-5 lab-panel p-4 space-y-4">
+          <div className="flex items-center justify-between gap-2 border-b border-[#1E2D4A] pb-3">
+            <div className="flex items-center gap-2">
+              <Sliders className="w-4 h-4 text-emerald-400" />
+              <h2 className="text-sm font-semibold text-slate-100">
+                3. Precision, Recall & F1-Score
+              </h2>
+            </div>
+            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300">
+              ILLUSTRATIVE
+            </span>
           </div>
 
           <div className="space-y-3 lab-subpanel p-3 text-xs font-mono">
@@ -503,16 +544,16 @@ export default function MetricsLabPage() {
         </section>
 
         {/* SECTION 4: PRECISION-RECALL CURVE */}
-        <section className="lg:col-span-7 lab-panel p-4 space-y-3">
+        <section id="pr-curve" className="lg:col-span-7 lab-panel p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1E2D4A] pb-3">
             <div className="flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-violet-400" />
               <h2 className="text-sm font-semibold text-slate-100">
-                4. Precision–Recall (PR) Curve & Threshold Tradeoff
+                4. Precision–Recall (PR) Curve
               </h2>
             </div>
             <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300">
-              ILLUSTRATIVE EXAMPLE CURVE
+              ILLUSTRATIVE CURVE
             </span>
           </div>
 
@@ -555,36 +596,36 @@ export default function MetricsLabPage() {
       </div>
 
       {/* SECTION 5: MEAN AVERAGE PRECISION (mAP) */}
-      <section className="lab-panel p-4 space-y-4">
+      <section id="map" className="lab-panel p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1E2D4A] pb-3">
           <div className="flex items-center gap-2">
             <Award className="w-4 h-4 text-cyan-400" />
             <h2 className="text-sm font-semibold text-slate-100">
-              5. Average Precision (AP), mAP@0.5 & mAP@0.5:0.95
+              5. mAP (Mean Average Precision): AP, mAP@0.5 & mAP@0.5:0.95
             </h2>
           </div>
           <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300">
-            INTERACTIVE FORMULA DEMO
+            ILLUSTRATIVE FORMULA DEMO
           </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
           <div className="lab-subpanel p-3 space-y-1">
-            <div className="font-mono text-cyan-300 font-semibold">AP (Single Class)</div>
+            <div className="font-mono text-cyan-300 font-semibold">AP (Average Precision)</div>
             <p className="text-slate-400">
-              Area under the Precision–Recall curve for one instrument class. Summarizes detection quality across all confidence thresholds.
+              Area under the Precision–Recall curve for one class.
             </p>
           </div>
           <div className="lab-subpanel p-3 space-y-1">
-            <div className="font-mono text-emerald-300 font-semibold">mAP@0.5 (PASCAL VOC)</div>
+            <div className="font-mono text-emerald-300 font-semibold">mAP@0.5</div>
             <p className="text-slate-400">
-              Mean AP across all surgical classes when a prediction counts as True Positive at <code className="text-emerald-300">IoU ≥ 0.50</code>.
+              Mean AP across classes counted as True Positive at <code className="text-emerald-300">IoU ≥ 0.50</code>.
             </p>
           </div>
           <div className="lab-subpanel p-3 space-y-1">
-            <div className="font-mono text-violet-300 font-semibold">mAP@0.5:0.95 (COCO Standard)</div>
+            <div className="font-mono text-violet-300 font-semibold">mAP@0.5:0.95</div>
             <p className="text-slate-400">
-              Averaged across 10 IoU thresholds (<code className="text-violet-300">0.50, 0.55, ..., 0.95</code>). Strongly rewards tight bounding-box localization!
+              Averaged across IoU thresholds <code className="text-violet-300">0.50–0.95</code> for box tightness.
             </p>
           </div>
         </div>

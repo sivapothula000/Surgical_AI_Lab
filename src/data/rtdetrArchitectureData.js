@@ -10,12 +10,22 @@ export const RTDETR_STAGES_ORDER = [
 
 export const RTDETR_STAGE_LABELS = {
   rtdetr_input: '1. Input Image',
-  rtdetr_backbone: '2. CNN Backbone (S3–S5)',
-  rtdetr_aifi: '3. Hybrid Encoder: AIFI',
-  rtdetr_ccfm: '4. Hybrid Encoder: CCFM',
-  rtdetr_query_selection: '5. Uncertainty Query Selection',
-  rtdetr_decoder: '6. Transformer Decoder',
-  rtdetr_final: '7. NMS-Free Output',
+  rtdetr_backbone: '2. Backbone (S3–S5)',
+  rtdetr_aifi: '3. AIFI',
+  rtdetr_ccfm: '4. CCFM',
+  rtdetr_query_selection: '5. Query Selection',
+  rtdetr_decoder: '6. Decoder',
+  rtdetr_final: '7. Output (NMS-Free)',
+};
+
+export const RTDETR_SHORT_LABELS = {
+  rtdetr_input: 'Input',
+  rtdetr_backbone: 'Backbone',
+  rtdetr_aifi: 'AIFI',
+  rtdetr_ccfm: 'CCFM',
+  rtdetr_query_selection: 'Query Selection',
+  rtdetr_decoder: 'Decoder',
+  rtdetr_final: 'Output',
 };
 
 export const RTDETR_COMPONENT_DATA = {
@@ -180,15 +190,14 @@ export const RTDETR_COMPONENT_DATA = {
     mainPurpose:
       'Refines the `300` object queries over `6` sequential decoder layers, deduplicating overlapping queries and tightening bounding boxes.',
     howItWorks: [
-      '**Query Self-Attention**: All `300` queries attend to each other—allowing a winning query ("I am already tracking this Grasper") to suppress neighboring queries.',
-      '**Multi-Scale Deformable Cross-Attention**: Each query attends to sparse sampling points around its reference box across `F3\', F4\', F5\'`.',
-      '**Iterative Box Refinement**: Each decoder layer predicts coordinate offsets `(Δcx, Δcy, Δw, Δh)` and updated class logits.',
-      'Auxiliary heads at every layer (`L1 → L6`) progressively sharpen bounding box alignment.',
+      'Query self-attention lets all 300 queries exchange context across the sequence.',
+      'Multi-scale deformable cross-attention samples points around each query reference box across F3\', F4\', and F5\'.',
+      'Each decoder layer predicts offset refinements (Δcx, Δcy, Δw, Δh) and updated class probabilities.',
     ],
     whyImportant:
-      'Query-to-query self-attention replaces NMS! Because queries communicate with one another inside the network and are trained with 1-to-1 Hungarian matching, duplicate predictions are suppressed *internally*.',
+      'Combined with one-to-one Hungarian bipartite matching during training, iterative decoder layers refine a fixed set of predictions so inference stays end-to-end and NMS-free.',
     simpleExample:
-      'At Layer 1, two queries sit near the L-Hook. Through self-attention in Layers 2–6, Query #42 locks onto the Hook (`0.93`) while Query #118 drops its confidence (`0.02`).',
+      'Moving the Decoder Layer slider from Layer 1 to Layer 6 shows synthetic boxes tightening around the surgical tools as confidence stabilizes.',
     inputOutput: {
       input: '300 Object Queries + Multi-Scale Encoder Memory',
       output: '300 Refined Box & Class Predictions (L1 → L6)',
@@ -196,7 +205,7 @@ export const RTDETR_COMPONENT_DATA = {
     technicalInsight: {
       equation: 'Query_{l} = FFN(DeformCrossAttn(SelfAttn(Query_{l-1}), Memory))',
       details:
-        'Test the **Decoder Layer Slider (`L1 → L6`)** below to see how reference boxes tighten and duplicate query scores collapse across decoder layers! Furthermore, at inference you can stop at an earlier decoder layer (`L3/L4`) to trade slight accuracy for lower latency.',
+        'Because RT-DETR is trained with 1-to-1 Hungarian matching for set prediction, its decoder outputs direct object predictions at inference without needing external Greedy NMS. Inference speed can also be tuned by evaluating earlier decoder layers.',
       versionDiff:
         'RT-DETR uses iterative attention refinement over a fixed set of `300` queries; YOLO executes a single-pass convolutional head over `8,400` spatial cells.',
     },
