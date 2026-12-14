@@ -50,6 +50,15 @@ const CHALLENGES = [
 
 const MODULES = [
   {
+    to: '/cnn',
+    title: 'Interactive CNN: From Pixels to Features',
+    badge: 'CNN Foundations',
+    desc: 'Explore how Convolutional Neural Networks transform raw image pixels into hierarchical visual representations through kernels, ReLU, and pooling.',
+    icon: Layers,
+    border: 'hover:border-emerald-500/60',
+    color: 'text-emerald-400',
+  },
+  {
     to: '/yolo',
     title: 'YOLO Architecture Explorer',
     badge: 'YOLOv8 & YOLO11',

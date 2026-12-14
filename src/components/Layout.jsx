@@ -10,10 +10,12 @@ import {
   Menu,
   X,
   Microscope,
+  Layers,
 } from 'lucide-react';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Overview', icon: Microscope },
+  { to: '/cnn', label: 'CNN Explorer', icon: Layers },
   { to: '/yolo', label: 'YOLO Explorer', icon: Cpu },
   { to: '/rtdetr', label: 'RT-DETR Explorer', icon: Network },
   { to: '/metrics', label: 'Metrics Lab', icon: Sliders },
