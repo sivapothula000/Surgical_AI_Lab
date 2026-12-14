@@ -31,12 +31,13 @@ export const KAGGLE_PLACEHOLDER_STATE = {
     },
   ],
   perClassAP: [
-    { className: 'Grasper', yolov8: null, yolo11: null, rtdetr: null },
+    { className: 'Bag', yolov8: null, yolo11: null, rtdetr: null },
     { className: 'Bipolar', yolov8: null, yolo11: null, rtdetr: null },
-    { className: 'Hook', yolov8: null, yolo11: null, rtdetr: null },
-    { className: 'Scissors', yolov8: null, yolo11: null, rtdetr: null },
     { className: 'Clipper', yolov8: null, yolo11: null, rtdetr: null },
+    { className: 'Grasper', yolov8: null, yolo11: null, rtdetr: null },
+    { className: 'Hook', yolov8: null, yolo11: null, rtdetr: null },
     { className: 'Irrigator', yolov8: null, yolo11: null, rtdetr: null },
+    { className: 'Scissors', yolov8: null, yolo11: null, rtdetr: null },
   ],
   augmentations: [
     { condition: 'Original Dataset', yolov8: null, yolo11: null, rtdetr: null },

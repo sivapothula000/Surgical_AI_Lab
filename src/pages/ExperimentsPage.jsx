@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   ResponsiveContainer,
   BarChart,
@@ -14,34 +15,65 @@ import {
 import {
   Upload,
   Download,
-  AlertCircle,
   CheckCircle2,
+  Clock,
   Image as ImageIcon,
   ZoomIn,
   ZoomOut,
   RotateCcw,
   FileSpreadsheet,
+  Database,
+  Cpu,
+  ArrowRight,
+  AlertCircle,
 } from 'lucide-react';
 import SurgicalSceneCanvas from '../components/SurgicalSceneCanvas';
+import {
+  EXPERIMENT_DATASET_INFO,
+  MODEL_STATUSES,
+  ACTUAL_MODEL_RESULTS,
+  ACTUAL_CLASS_WISE_RESULTS,
+  PERFORMANCE_INTERPRETATION,
+  RTDETR_FUTURE_WORK,
+} from '../data/experimentResultsData';
 import {
   KAGGLE_PLACEHOLDER_STATE,
   KAGGLE_JSON_SCHEMA_TEMPLATE,
   parseKaggleMetricsCSV,
 } from '../data/experimentTemplateData';
 
-function formatMetric(val, suffix = '') {
-  if (val === null || val === undefined || Number.isNaN(val)) return 'Pending';
-  return `${Number(val).toFixed(suffix === '%' ? 1 : 2)}${suffix}`;
-}
+const CLASS_CHART_METRICS = [
+  { key: 'map50', label: 'mAP@50 (%)' },
+  { key: 'map50_95', label: 'mAP@50–95 (%)' },
+  { key: 'precision', label: 'Precision (%)' },
+  { key: 'recall', label: 'Recall (%)' },
+];
 
 export default function ExperimentsPage() {
-  const [data, setData] = useState(KAGGLE_PLACEHOLDER_STATE);
+  // Optional Kaggle import overlay state for future exports, augmentation plots, gallery images & confusion PNGs
+  const [importedOverlay, setImportedOverlay] = useState(null);
   const [importStatus, setImportStatus] = useState(null);
+  const [classMetric, setClassMetric] = useState('map50');
   const [selectedFrameId, setSelectedFrameId] = useState('frame_01');
   const [galleryZoom, setGalleryZoom] = useState(1);
 
+  const [galleryFrames, setGalleryFrames] = useState(KAGGLE_PLACEHOLDER_STATE.galleryFrames);
+  const [confusionMatrices, setConfusionMatrices] = useState(
+    KAGGLE_PLACEHOLDER_STATE.confusionMatrices
+  );
+
   const selectedFrame =
-    data.galleryFrames.find((f) => f.id === selectedFrameId) || data.galleryFrames[0];
+    galleryFrames.find((f) => f.id === selectedFrameId) || galleryFrames[0];
+
+  const classChartData = useMemo(
+    () =>
+      ACTUAL_CLASS_WISE_RESULTS.map((row) => ({
+        className: row.className,
+        YOLOv8n: row.yolov8n[classMetric],
+        YOLO11n: row.yolo11n[classMetric],
+      })),
+    [classMetric]
+  );
 
   const handleJsonUpload = (e) => {
     const file = e.target.files?.[0];
@@ -50,14 +82,12 @@ export default function ExperimentsPage() {
     reader.onload = (ev) => {
       try {
         const parsed = JSON.parse(ev.target.result);
-        setData((prev) => ({
-          ...prev,
-          ...parsed,
-          isImported: true,
-        }));
+        setImportedOverlay(parsed);
+        if (parsed.galleryFrames) setGalleryFrames(parsed.galleryFrames);
+        if (parsed.confusionMatrices) setConfusionMatrices(parsed.confusionMatrices);
         setImportStatus({
           type: 'success',
-          msg: `Loaded genuine Kaggle JSON export: ${file.name}`,
+          msg: `Loaded JSON export: ${file.name}`,
         });
       } catch (err) {
         setImportStatus({
@@ -76,12 +106,10 @@ export default function ExperimentsPage() {
     reader.onload = (ev) => {
       try {
         const models = parseKaggleMetricsCSV(ev.target.result);
-        setData((prev) => ({
-          ...prev,
-          isImported: true,
+        setImportedOverlay({
           datasetName: `Imported CSV: ${file.name}`,
           models,
-        }));
+        });
         setImportStatus({
           type: 'success',
           msg: `Loaded CSV metrics (${models.length} models) from ${file.name}`,
@@ -100,34 +128,27 @@ export default function ExperimentsPage() {
     const file = e.target.files?.[0];
     if (!file) return;
     const url = URL.createObjectURL(file);
-    setData((prev) => ({
-      ...prev,
-      galleryFrames: prev.galleryFrames.map((frame) =>
+    setGalleryFrames((prev) =>
+      prev.map((frame) =>
         frame.id === selectedFrame.id
           ? {
               ...frame,
-              sourceType: 'KAGGLE_IMPORT',
               images: { ...frame.images, [modelKey]: url },
             }
           : frame
-      ),
-    }));
+      )
+    );
     setImportStatus({
       type: 'success',
-      msg: `Loaded prediction image for ${modelKey.toUpperCase()} (${file.name})`,
+      msg: `Loaded image for ${modelKey.toUpperCase()} (${file.name})`,
     });
   };
 
-  const handleArtifactImageUpload = (artifactType, modelKey, e) => {
+  const handleArtifactImageUpload = (modelKey, e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const url = URL.createObjectURL(file);
-    if (artifactType === 'confusion') {
-      setData((prev) => ({
-        ...prev,
-        confusionMatrices: { ...prev.confusionMatrices, [modelKey]: url },
-      }));
-    }
+    setConfusionMatrices((prev) => ({ ...prev, [modelKey]: url }));
   };
 
   const downloadTemplateJson = () => {
@@ -142,38 +163,37 @@ export default function ExperimentsPage() {
     URL.revokeObjectURL(url);
   };
 
-  const handleResetPlaceholders = () => {
-    setData(KAGGLE_PLACEHOLDER_STATE);
+  const handleResetImported = () => {
+    setImportedOverlay(null);
     setImportStatus(null);
+    setGalleryFrames(KAGGLE_PLACEHOLDER_STATE.galleryFrames);
+    setConfusionMatrices(KAGGLE_PLACEHOLDER_STATE.confusionMatrices);
   };
+
+  const v8 = ACTUAL_MODEL_RESULTS[0];
+  const v11 = ACTUAL_MODEL_RESULTS[1];
 
   return (
     <div className="space-y-6">
-      {/* Header & Kaggle Integration Bar */}
+      {/* Header & Import Controls */}
       <div className="lab-panel p-4 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-lg font-bold text-slate-100">
-                Experiment Results Dashboard & Model Comparison
+                Experimental Results — Independent Test-Set Evaluation
               </h1>
-              <span
-                className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
-                  data.isImported
-                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                    : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
-                }`}
-              >
-                {data.isImported ? 'KAGGLE DATA LOADED' : 'PLACEHOLDER SCHEMA · AWAITING KAGGLE EXPORT'}
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded border bg-emerald-500/15 border-emerald-500/40 text-emerald-300">
+                EXPERIMENTAL · YOLOv8n & YOLO11n
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
-              Compares YOLOv8, YOLO11, and RT-DETR across accuracy, speed, per-class AP, and surgical augmentation robustness. No synthetic benchmark numbers are fabricated.
+              Measured evaluation results on the Surgical Instrument Detection test split. RT-DETR-L remains Future Work.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium bg-cyan-500 hover:bg-cyan-400 text-[#060A13] font-semibold">
+            <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold bg-cyan-500 hover:bg-cyan-400 text-[#060A13]">
               <Upload className="w-3.5 h-3.5" />
               Import JSON
               <input type="file" accept=".json" onChange={handleJsonUpload} className="hidden" />
@@ -191,27 +211,18 @@ export default function ExperimentsPage() {
               <Download className="w-3.5 h-3.5 text-cyan-400" />
               JSON Schema Template
             </button>
-            {data.isImported && (
+            {importedOverlay && (
               <button
                 type="button"
-                onClick={handleResetPlaceholders}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-xs bg-[#10192B] border border-[#2C426B] text-slate-400 hover:text-white"
+                onClick={handleResetImported}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-xs bg-[#10192B] border border-[#2C426B] text-slate-300 hover:text-white"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                Reset
+                Reset Imports
               </button>
             )}
           </div>
         </div>
-
-        {!data.isImported && (
-          <div className="flex items-start gap-2.5 p-3 rounded bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
-            <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-            <div>
-              <strong>Scientific Integrity Notice:</strong> Empirical metrics currently show <code className="text-amber-300">Pending</code> placeholders until you upload your exported Kaggle validation JSON/CSV and prediction images. Use <em>JSON Schema Template</em> to format your Kaggle notebook export.
-            </div>
-          </div>
-        )}
 
         {importStatus && (
           <div
@@ -227,39 +238,312 @@ export default function ExperimentsPage() {
         )}
       </div>
 
-      {/* 1. Core Benchmark Table */}
-      <section className="lab-panel overflow-hidden">
-        <div className="px-4 py-3 border-b border-[#1E2D4A] bg-[#10192B] flex items-center justify-between">
-          <h2 className="text-xs font-mono uppercase tracking-wider text-slate-200">
-            01 · Overall Model Comparison ({data.datasetName})
+      {/* 1. Model Experiment Statuses */}
+      <section className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+        {MODEL_STATUSES.map((st) => {
+          const badgeClass =
+            st.tone === 'cyan'
+              ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40'
+              : st.tone === 'blue'
+                ? 'bg-blue-500/15 text-blue-300 border-blue-500/40'
+                : 'bg-amber-500/15 text-amber-300 border-amber-500/40';
+          return (
+            <div key={st.id} className="lab-panel p-4 flex flex-col justify-between gap-2">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-bold font-mono text-slate-100">{st.model}</span>
+                <span className={`text-[10px] font-mono px-2 py-0.5 rounded border ${badgeClass}`}>
+                  {st.statusBadge}
+                </span>
+              </div>
+              <p className="text-xs text-slate-300 flex items-start gap-2">
+                {st.evaluated ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                ) : (
+                  <Clock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                )}
+                <span>{st.summary}</span>
+              </p>
+            </div>
+          );
+        })}
+      </section>
+
+      {/* 2. Dataset & Experimental Setup */}
+      <section className="lab-panel p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1E2D4A] pb-2.5">
+          <h2 className="text-xs font-mono uppercase tracking-wider text-slate-200 flex items-center gap-2">
+            <Database className="w-4 h-4 text-cyan-400" />
+            Dataset & Evaluation Configuration ({EXPERIMENT_DATASET_INFO.evaluationType})
           </h2>
           <span className="text-[11px] font-mono text-slate-400">
-            Precision · Recall · mAP@0.5 · mAP@0.5:0.95 · Latency · FPS
+            {EXPERIMENT_DATASET_INFO.hardware} · {EXPERIMENT_DATASET_INFO.framework}
           </span>
         </div>
-        <div className="overflow-x-auto">
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 text-xs font-mono">
+          <div className="lab-subpanel p-2.5 col-span-2">
+            <div className="text-[10px] text-slate-400 uppercase">Dataset</div>
+            <div className="text-slate-100 font-semibold mt-0.5">
+              {EXPERIMENT_DATASET_INFO.name}
+            </div>
+          </div>
+          <div className="lab-subpanel p-2.5">
+            <div className="text-[10px] text-slate-400 uppercase">Train Images</div>
+            <div className="text-slate-100 font-semibold mt-0.5">
+              {EXPERIMENT_DATASET_INFO.splits.trainImages.toLocaleString()}
+            </div>
+          </div>
+          <div className="lab-subpanel p-2.5">
+            <div className="text-[10px] text-slate-400 uppercase">Val Images</div>
+            <div className="text-slate-100 font-semibold mt-0.5">
+              {EXPERIMENT_DATASET_INFO.splits.valImages.toLocaleString()}
+            </div>
+          </div>
+          <div className="lab-subpanel p-2.5 border-cyan-500/30">
+            <div className="text-[10px] text-cyan-300 uppercase">Test Images</div>
+            <div className="text-cyan-200 font-semibold mt-0.5">
+              {EXPERIMENT_DATASET_INFO.splits.testImages.toLocaleString()}
+            </div>
+          </div>
+          <div className="lab-subpanel p-2.5 border-cyan-500/30">
+            <div className="text-[10px] text-cyan-300 uppercase">Test Instances</div>
+            <div className="text-cyan-200 font-semibold mt-0.5">
+              {EXPERIMENT_DATASET_INFO.splits.testObjectInstances.toLocaleString()}
+            </div>
+          </div>
+          <div className="lab-subpanel p-2.5">
+            <div className="text-[10px] text-slate-400 uppercase">Image Size</div>
+            <div className="text-slate-100 font-semibold mt-0.5">
+              {EXPERIMENT_DATASET_INFO.imageSize}
+            </div>
+          </div>
+          <div className="lab-subpanel p-2.5">
+            <div className="text-[10px] text-slate-400 uppercase">Classes</div>
+            <div className="text-slate-100 font-semibold mt-0.5">
+              {EXPERIMENT_DATASET_INFO.classesCount}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono pt-1">
+          <span className="text-slate-400">Class names (7):</span>
+          {EXPERIMENT_DATASET_INFO.classNames.map((name) => (
+            <span
+              key={name}
+              className="px-2 py-0.5 rounded bg-[#060A13] border border-[#1E2D4A] text-slate-200"
+            >
+              {name}
+            </span>
+          ))}
+        </div>
+      </section>
+
+      {/* 3. Actual YOLO Test Results + Evaluation Timing */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        <section className="xl:col-span-8 lab-panel overflow-hidden">
+          <div className="px-4 py-3 border-b border-[#1E2D4A] bg-[#10192B] flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xs font-mono uppercase tracking-wider text-slate-200">
+              Independent Test-Set Results — YOLOv8n vs YOLO11n
+            </h2>
+            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
+              EXPERIMENTAL
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs font-mono">
+              <thead className="bg-[#060A13] text-slate-400 border-b border-[#1E2D4A]">
+                <tr>
+                  <th className="px-4 py-2.5">Metric</th>
+                  <th className="px-4 py-2.5 text-right text-cyan-300">YOLOv8n</th>
+                  <th className="px-4 py-2.5 text-right text-blue-300">YOLO11n</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#1E2D4A]">
+                <tr>
+                  <td className="px-4 py-2.5 text-slate-300">Precision</td>
+                  <td className="px-4 py-2.5 text-right text-slate-100 font-semibold">{v8.precision.toFixed(2)}%</td>
+                  <td className="px-4 py-2.5 text-right text-slate-100 font-semibold">{v11.precision.toFixed(2)}%</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-2.5 text-slate-300">Recall</td>
+                  <td className="px-4 py-2.5 text-right text-slate-100 font-semibold">{v8.recall.toFixed(2)}%</td>
+                  <td className="px-4 py-2.5 text-right text-slate-100 font-semibold">{v11.recall.toFixed(2)}%</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-2.5 text-slate-300">mAP@50</td>
+                  <td className="px-4 py-2.5 text-right text-emerald-300 font-semibold">{v8.map50.toFixed(2)}%</td>
+                  <td className="px-4 py-2.5 text-right text-emerald-300 font-semibold">{v11.map50.toFixed(2)}%</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-2.5 text-slate-300">mAP@50–95</td>
+                  <td className="px-4 py-2.5 text-right text-violet-300 font-semibold">{v8.map50_95.toFixed(2)}%</td>
+                  <td className="px-4 py-2.5 text-right text-violet-300 font-semibold">{v11.map50_95.toFixed(2)}%</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-2.5 text-slate-300">
+                    Inference time <span className="text-[10px] text-slate-500">(inference step/img)</span>
+                  </td>
+                  <td className="px-4 py-2.5 text-right text-orange-300">{v8.inferenceMs.toFixed(1)} ms</td>
+                  <td className="px-4 py-2.5 text-right text-orange-300">{v11.inferenceMs.toFixed(1)} ms</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-2.5 text-slate-300">Parameters</td>
+                  <td className="px-4 py-2.5 text-right text-slate-200">{v8.parameters.toLocaleString()}</td>
+                  <td className="px-4 py-2.5 text-right text-slate-200">{v11.parameters.toLocaleString()}</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-2.5 text-slate-300">GFLOPs</td>
+                  <td className="px-4 py-2.5 text-right text-slate-200">{v8.gflops.toFixed(1)}</td>
+                  <td className="px-4 py-2.5 text-right text-slate-200">{v11.gflops.toFixed(1)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div className="px-4 py-2.5 border-t border-[#1E2D4A] bg-[#060A13]/70 text-[11px] text-slate-400">
+            Note: Reported inference time ({v8.inferenceMs.toFixed(1)} ms) reflects the forward inference step per image on NVIDIA Tesla T4, not total end-to-end pipeline latency.
+          </div>
+        </section>
+
+        {/* Measured Evaluation Timing + Performance Interpretation */}
+        <div className="xl:col-span-4 space-y-4">
+          <section className="lab-panel overflow-hidden">
+            <div className="px-4 py-3 border-b border-[#1E2D4A] bg-[#10192B] flex items-center justify-between">
+              <h2 className="text-xs font-mono uppercase tracking-wider text-slate-200 flex items-center gap-1.5">
+                <Cpu className="w-3.5 h-3.5 text-orange-400" />
+                Measured Stage Timing
+              </h2>
+              <span className="text-[10px] font-mono text-slate-400">ms / image</span>
+            </div>
+            <table className="w-full text-left text-xs font-mono">
+              <thead className="bg-[#060A13] text-slate-400 border-b border-[#1E2D4A]">
+                <tr>
+                  <th className="px-4 py-2">Stage</th>
+                  <th className="px-4 py-2 text-right text-cyan-300">YOLOv8n</th>
+                  <th className="px-4 py-2 text-right text-blue-300">YOLO11n</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#1E2D4A]">
+                <tr>
+                  <td className="px-4 py-2 text-slate-300">Preprocessing</td>
+                  <td className="px-4 py-2 text-right text-slate-200">{v8.timing.preprocessingMs.toFixed(1)} ms</td>
+                  <td className="px-4 py-2 text-right text-slate-200">{v11.timing.preprocessingMs.toFixed(1)} ms</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-2 text-slate-300">Inference</td>
+                  <td className="px-4 py-2 text-right text-orange-300">{v8.timing.inferenceMs.toFixed(1)} ms</td>
+                  <td className="px-4 py-2 text-right text-orange-300">{v11.timing.inferenceMs.toFixed(1)} ms</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-2 text-slate-300">Postprocessing</td>
+                  <td className="px-4 py-2 text-right text-slate-200">{v8.timing.postprocessingMs.toFixed(1)} ms</td>
+                  <td className="px-4 py-2 text-right text-slate-200">{v11.timing.postprocessingMs.toFixed(1)} ms</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+
+          {/* Performance Interpretation */}
+          <section className="lab-panel p-4 space-y-2.5">
+            <h2 className="text-xs font-mono uppercase tracking-wider text-emerald-300">
+              Performance Interpretation
+            </h2>
+            <ul className="space-y-1.5 text-xs text-slate-300">
+              {PERFORMANCE_INTERPRETATION.map((pt) => (
+                <li key={pt} className="flex items-start gap-2">
+                  <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-cyan-400 shrink-0" />
+                  <span className="leading-relaxed">{pt}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="text-[11px] text-slate-400 pt-2 border-t border-[#1E2D4A]">
+              These findings apply to this dataset and experimental setup; neither model is universally superior across all surgical tasks.
+            </p>
+          </section>
+        </div>
+      </div>
+
+      {/* 4. Class-Wise Chart & Breakdown Table */}
+      <section className="lab-panel p-4 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1E2D4A] pb-3">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-100">
+              Class-Wise Performance Comparison (7 Surgical Instrument Classes)
+            </h2>
+            <p className="text-xs text-slate-400">
+              Independent test-set evaluation across 2,002 images (2,984 object instances).
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {CLASS_CHART_METRICS.map((m) => (
+              <button
+                key={m.key}
+                type="button"
+                onClick={() => setClassMetric(m.key)}
+                className={`px-2.5 py-1 rounded text-[11px] font-mono border transition-colors ${
+                  classMetric === m.key
+                    ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200 font-semibold'
+                    : 'bg-[#060A13] border-[#1E2D4A] text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="h-72 w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={classChartData} margin={{ top: 10, right: 20, left: 0, bottom: 5 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#1E2D4A" />
+              <XAxis dataKey="className" stroke="#94A3B8" fontSize={11} />
+              <YAxis domain={[0, 100]} stroke="#94A3B8" fontSize={11} unit="%" />
+              <Tooltip
+                contentStyle={{ backgroundColor: '#0B1220', borderColor: '#2C426B', fontSize: '12px' }}
+                formatter={(val) => `${val}%`}
+              />
+              <Legend wrapperStyle={{ fontSize: '12px' }} />
+              <Bar dataKey="YOLOv8n" fill="#22D3EE" radius={[3, 3, 0, 0]} />
+              <Bar dataKey="YOLO11n" fill="#3B82F6" radius={[3, 3, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+
+        {/* Exact Class-Wise Table */}
+        <div className="overflow-x-auto border border-[#1E2D4A] rounded">
           <table className="w-full text-left text-xs font-mono">
             <thead className="bg-[#060A13] text-slate-400 border-b border-[#1E2D4A]">
               <tr>
-                <th className="px-4 py-2.5">Model</th>
-                <th className="px-4 py-2.5">Precision</th>
-                <th className="px-4 py-2.5">Recall</th>
-                <th className="px-4 py-2.5">mAP@0.5</th>
-                <th className="px-4 py-2.5">mAP@0.5:0.95</th>
-                <th className="px-4 py-2.5">Latency (ms)</th>
-                <th className="px-4 py-2.5">FPS</th>
+                <th className="px-3 py-2" rowSpan={2}>Class</th>
+                <th className="px-3 py-1.5 text-center border-l border-[#1E2D4A] text-cyan-300" colSpan={4}>
+                  YOLOv8n
+                </th>
+                <th className="px-3 py-1.5 text-center border-l border-[#1E2D4A] text-blue-300" colSpan={4}>
+                  YOLO11n
+                </th>
+              </tr>
+              <tr className="border-t border-[#1E2D4A]">
+                <th className="px-3 py-1.5 text-right border-l border-[#1E2D4A]">P</th>
+                <th className="px-3 py-1.5 text-right">R</th>
+                <th className="px-3 py-1.5 text-right">mAP@50</th>
+                <th className="px-3 py-1.5 text-right">mAP@50–95</th>
+                <th className="px-3 py-1.5 text-right border-l border-[#1E2D4A]">P</th>
+                <th className="px-3 py-1.5 text-right">R</th>
+                <th className="px-3 py-1.5 text-right">mAP@50</th>
+                <th className="px-3 py-1.5 text-right">mAP@50–95</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#1E2D4A]">
-              {data.models.map((m) => (
-                <tr key={m.model} className="hover:bg-[#10192B]/60">
-                  <td className="px-4 py-3 font-semibold text-cyan-300">{m.model}</td>
-                  <td className="px-4 py-3 text-slate-300">{formatMetric(m.precision)}</td>
-                  <td className="px-4 py-3 text-slate-300">{formatMetric(m.recall)}</td>
-                  <td className="px-4 py-3 text-emerald-300">{formatMetric(m.map50)}</td>
-                  <td className="px-4 py-3 text-violet-300">{formatMetric(m.map50_95)}</td>
-                  <td className="px-4 py-3 text-orange-300">{formatMetric(m.latencyMs, ' ms')}</td>
-                  <td className="px-4 py-3 text-slate-200">{formatMetric(m.fps)}</td>
+              {ACTUAL_CLASS_WISE_RESULTS.map((row) => (
+                <tr key={row.className} className="hover:bg-[#10192B]/60">
+                  <td className="px-3 py-2 font-semibold text-slate-200">{row.className}</td>
+                  <td className="px-3 py-2 text-right border-l border-[#1E2D4A] text-slate-300">{row.yolov8n.precisionStr}</td>
+                  <td className="px-3 py-2 text-right text-slate-300">{row.yolov8n.recallStr}</td>
+                  <td className="px-3 py-2 text-right text-emerald-300">{row.yolov8n.map50Str}</td>
+                  <td className="px-3 py-2 text-right text-violet-300">{row.yolov8n.map50_95Str}</td>
+                  <td className="px-3 py-2 text-right border-l border-[#1E2D4A] text-slate-300">{row.yolo11n.precisionStr}</td>
+                  <td className="px-3 py-2 text-right text-slate-300">{row.yolo11n.recallStr}</td>
+                  <td className="px-3 py-2 text-right text-emerald-300">{row.yolo11n.map50Str}</td>
+                  <td className="px-3 py-2 text-right text-violet-300">{row.yolo11n.map50_95Str}</td>
                 </tr>
               ))}
             </tbody>
@@ -267,77 +551,126 @@ export default function ExperimentsPage() {
         </div>
       </section>
 
-      {/* 2. Charts: Per-Class AP & Augmentation Robustness */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <section className="lab-panel p-4 space-y-3">
-          <div className="flex items-center justify-between border-b border-[#1E2D4A] pb-2">
-            <h2 className="text-xs font-mono uppercase tracking-wider text-slate-200">
-              02 · Per-Class AP Comparison
+      {/* 5. Dedicated RT-DETR-L — Future Work Section */}
+      <section className="lab-panel p-5 border-amber-500/30 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-slate-100">{RTDETR_FUTURE_WORK.title}</h2>
+          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300">
+            FUTURE WORK · NOT EVALUATED
+          </span>
+        </div>
+
+        <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+          {RTDETR_FUTURE_WORK.description}
+        </p>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs font-mono">
+          {RTDETR_FUTURE_WORK.statuses.map((s) => (
+            <div key={s.label} className="lab-subpanel p-3 flex items-center justify-between">
+              <span className="text-slate-400">{s.label}</span>
+              <span className={s.value === 'Available' ? 'text-emerald-300 font-semibold' : 'text-amber-300'}>
+                {s.value}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        <div>
+          <Link
+            to="/rtdetr"
+            className="inline-flex items-center gap-1.5 text-xs font-mono text-violet-300 hover:text-violet-200 underline underline-offset-4"
+          >
+            Open RT-DETR Architecture Explorer (Educational Module)
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      </section>
+
+      {/* Optional Additional Imports: Imported JSON Overrides, Augmentation Robustness, Gallery & Confusion PNGs */}
+      {importedOverlay?.models && (
+        <section className="lab-panel p-4 space-y-2 border-cyan-500/40">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-mono uppercase tracking-wider text-cyan-300">
+              Imported Custom Export ({importedOverlay.datasetName || 'Uploaded Data'})
             </h2>
-            <span className="text-[10px] font-mono text-slate-400">
-              {data.isImported ? 'Genuine Export' : 'Awaiting Data'}
+            <span className="text-[10px] font-mono text-emerald-300">CUSTOM FILE LOADED</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs font-mono">
+              <thead className="bg-[#060A13] text-slate-400 border-b border-[#1E2D4A]">
+                <tr>
+                  <th className="px-3 py-2">Model</th>
+                  <th className="px-3 py-2">Precision</th>
+                  <th className="px-3 py-2">Recall</th>
+                  <th className="px-3 py-2">mAP@50</th>
+                  <th className="px-3 py-2">mAP@50–95</th>
+                  <th className="px-3 py-2">Latency (ms)</th>
+                  <th className="px-3 py-2">FPS</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#1E2D4A]">
+                {importedOverlay.models.map((m) => (
+                  <tr key={m.model}>
+                    <td className="px-3 py-2 text-cyan-300 font-semibold">{m.model}</td>
+                    <td className="px-3 py-2">{m.precision ?? '—'}</td>
+                    <td className="px-3 py-2">{m.recall ?? '—'}</td>
+                    <td className="px-3 py-2">{m.map50 ?? '—'}</td>
+                    <td className="px-3 py-2">{m.map50_95 ?? '—'}</td>
+                    <td className="px-3 py-2">{m.latencyMs ?? '—'}</td>
+                    <td className="px-3 py-2">{m.fps ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
+      {/* Augmentation Robustness Import Slot */}
+      <section className="lab-panel p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1E2D4A] pb-2">
+          <h2 className="text-xs font-mono uppercase tracking-wider text-slate-200">
+            Augmentation Robustness Curves (Optional Kaggle JSON Import)
+          </h2>
+          <span className="text-[10px] font-mono text-slate-400">
+            Smoke · Blur · Specular · Occlusion · Combined
+          </span>
+        </div>
+        {importedOverlay?.augmentations ? (
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={importedOverlay.augmentations}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#1E2D4A" />
+                <XAxis dataKey="condition" stroke="#94A3B8" fontSize={10} />
+                <YAxis domain={[0, 1]} stroke="#94A3B8" fontSize={11} />
+                <Tooltip contentStyle={{ backgroundColor: '#0B1220', borderColor: '#2C426B', fontSize: '12px' }} />
+                <Legend wrapperStyle={{ fontSize: '11px' }} />
+                <Line type="monotone" dataKey="yolov8" name="YOLOv8" stroke="#22D3EE" strokeWidth={2} />
+                <Line type="monotone" dataKey="yolo11" name="YOLO11" stroke="#3B82F6" strokeWidth={2} />
+                <Line type="monotone" dataKey="rtdetr" name="RT-DETR" stroke="#A78BFA" strokeWidth={2} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        ) : (
+          <div className="h-36 rounded border border-dashed border-[#2C426B] bg-[#060A13] flex items-center justify-center text-center px-6 text-xs text-slate-400">
+            <span className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-slate-500" />
+              No synthetic augmentation curves are generated. Import a Kaggle JSON export containing augmentation runs to plot this chart.
             </span>
           </div>
-          {data.isImported ? (
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.perClassAP}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1E2D4A" />
-                  <XAxis dataKey="className" stroke="#94A3B8" fontSize={11} />
-                  <YAxis domain={[0, 1]} stroke="#94A3B8" fontSize={11} />
-                  <Tooltip contentStyle={{ backgroundColor: '#0B1220', borderColor: '#2C426B', fontSize: '12px' }} />
-                  <Legend wrapperStyle={{ fontSize: '11px' }} />
-                  <Bar dataKey="yolov8" name="YOLOv8" fill="#22D3EE" />
-                  <Bar dataKey="yolo11" name="YOLO11" fill="#3B82F6" />
-                  <Bar dataKey="rtdetr" name="RT-DETR" fill="#A78BFA" />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          ) : (
-            <EmptyChartPlaceholder title="Per-Class AP Chart Ready" />
-          )}
-        </section>
+        )}
+      </section>
 
-        <section className="lab-panel p-4 space-y-3">
-          <div className="flex items-center justify-between border-b border-[#1E2D4A] pb-2">
-            <h2 className="text-xs font-mono uppercase tracking-wider text-slate-200">
-              03 · Augmentation Robustness (Baseline vs Degraded)
-            </h2>
-            <span className="text-[10px] font-mono text-slate-400">
-              Smoke · Blur · Specular · Occlusion · Combined
-            </span>
-          </div>
-          {data.isImported ? (
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={data.augmentations}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1E2D4A" />
-                  <XAxis dataKey="condition" stroke="#94A3B8" fontSize={10} />
-                  <YAxis domain={[0, 1]} stroke="#94A3B8" fontSize={11} />
-                  <Tooltip contentStyle={{ backgroundColor: '#0B1220', borderColor: '#2C426B', fontSize: '12px' }} />
-                  <Legend wrapperStyle={{ fontSize: '11px' }} />
-                  <Line type="monotone" dataKey="yolov8" name="YOLOv8" stroke="#22D3EE" strokeWidth={2} />
-                  <Line type="monotone" dataKey="yolo11" name="YOLO11" stroke="#3B82F6" strokeWidth={2} />
-                  <Line type="monotone" dataKey="rtdetr" name="RT-DETR" stroke="#A78BFA" strokeWidth={2} />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          ) : (
-            <EmptyChartPlaceholder title="Augmentation Robustness Chart Ready" />
-          )}
-        </section>
-      </div>
-
-      {/* 3. Side-by-Side Experiment Image Comparison Gallery */}
+      {/* Side-by-Side Exported Prediction Image Gallery */}
       <section className="lab-panel p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1E2D4A] pb-3">
           <div>
             <h2 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
               <ImageIcon className="w-4 h-4 text-orange-400" />
-              04 · Side-by-Side Prediction Comparison Gallery
+              Side-by-Side Prediction Image Gallery (Import Exported Outputs)
             </h2>
             <p className="text-xs text-slate-400">
-              Compare the same surgical frame across YOLOv8, YOLO11, and RT-DETR. Import exported prediction images directly from Kaggle runs.
+              Upload genuine exported test-set prediction PNG/JPG files for side-by-side comparison.
             </p>
           </div>
 
@@ -347,7 +680,7 @@ export default function ExperimentsPage() {
               onChange={(e) => setSelectedFrameId(e.target.value)}
               className="bg-[#060A13] border border-[#2C426B] rounded px-2.5 py-1.5 text-xs font-mono text-slate-200"
             >
-              {data.galleryFrames.map((f) => (
+              {galleryFrames.map((f) => (
                 <option key={f.id} value={f.id}>
                   {f.title}
                 </option>
@@ -358,6 +691,7 @@ export default function ExperimentsPage() {
                 type="button"
                 onClick={() => setGalleryZoom((z) => Math.max(1, +(z - 0.25).toFixed(2)))}
                 className="text-slate-400 hover:text-white"
+                aria-label="Zoom out gallery"
               >
                 <ZoomOut className="w-3.5 h-3.5" />
               </button>
@@ -368,6 +702,7 @@ export default function ExperimentsPage() {
                 type="button"
                 onClick={() => setGalleryZoom((z) => Math.min(2.5, +(z + 0.25).toFixed(2)))}
                 className="text-slate-400 hover:text-white"
+                aria-label="Zoom in gallery"
               >
                 <ZoomIn className="w-3.5 h-3.5" />
               </button>
@@ -377,9 +712,9 @@ export default function ExperimentsPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {[
-            { key: 'yolov8', name: 'YOLOv8', color: 'text-cyan-300', border: 'border-cyan-500/30' },
-            { key: 'yolo11', name: 'YOLO11', color: 'text-blue-300', border: 'border-blue-500/30' },
-            { key: 'rtdetr', name: 'RT-DETR', color: 'text-violet-300', border: 'border-violet-500/30' },
+            { key: 'yolov8', name: 'YOLOv8n', color: 'text-cyan-300', border: 'border-cyan-500/30', note: 'Evaluated' },
+            { key: 'yolo11', name: 'YOLO11n', color: 'text-blue-300', border: 'border-blue-500/30', note: 'Evaluated' },
+            { key: 'rtdetr', name: 'RT-DETR-L', color: 'text-amber-300', border: 'border-amber-500/30', note: 'Future Work' },
           ].map((m) => {
             const customUrl = selectedFrame.images?.[m.key];
             return (
@@ -387,7 +722,7 @@ export default function ExperimentsPage() {
                 <div className="flex items-center justify-between">
                   <span className={`text-xs font-mono font-bold ${m.color}`}>{m.name}</span>
                   <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#060A13] border border-[#1E2D4A] text-slate-400">
-                    {customUrl ? 'KAGGLE OUTPUT' : 'AWAITING EXPORT'}
+                    {customUrl ? 'IMPORTED PNG/JPG' : m.note.toUpperCase()}
                   </span>
                 </div>
 
@@ -404,7 +739,7 @@ export default function ExperimentsPage() {
                       height={240}
                       sceneId={selectedFrame.sceneId}
                       customImageUrl={customUrl}
-                      finalBoxes={selectedFrame.detections?.[m.key] || []}
+                      finalBoxes={[]}
                       className="w-full h-auto border-0"
                     />
                   </div>
@@ -413,7 +748,7 @@ export default function ExperimentsPage() {
                 <div className="flex items-center justify-between gap-2 pt-1">
                   <label className="cursor-pointer inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded bg-[#060A13] hover:bg-[#162138] border border-[#2C426B] text-slate-300">
                     <Upload className="w-3 h-3" />
-                    Load {m.name} Prediction
+                    Load {m.name} Image
                     <input
                       type="file"
                       accept="image/*"
@@ -422,7 +757,7 @@ export default function ExperimentsPage() {
                     />
                   </label>
                   <span className="text-[10px] font-mono text-slate-500">
-                    {customUrl ? 'Imported PNG/JPG' : 'No predictions overlaid'}
+                    {customUrl ? 'Imported file' : 'No fabricated boxes'}
                   </span>
                 </div>
               </div>
@@ -431,33 +766,37 @@ export default function ExperimentsPage() {
         </div>
       </section>
 
-      {/* 4. Confusion Matrices & PR Curves Import Slots */}
+      {/* Confusion Matrices Artifact Upload Slots */}
       <section className="lab-panel p-4 space-y-3">
         <h2 className="text-xs font-mono uppercase tracking-wider text-slate-200">
-          05 · Exported Confusion Matrices (Kaggle Artifacts)
+          Exported Confusion Matrices (Upload Artifact PNGs)
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {['yolov8', 'yolo11', 'rtdetr'].map((key) => {
-            const url = data.confusionMatrices[key];
+          {[
+            { key: 'yolov8', label: 'YOLOv8n Confusion Matrix' },
+            { key: 'yolo11', label: 'YOLO11n Confusion Matrix' },
+            { key: 'rtdetr', label: 'RT-DETR-L (Future Work)' },
+          ].map((item) => {
+            const url = confusionMatrices[item.key];
             return (
-              <div key={key} className="lab-subpanel p-3 space-y-2">
+              <div key={item.key} className="lab-subpanel p-3 space-y-2">
                 <div className="flex items-center justify-between text-xs font-mono">
-                  <span className="uppercase text-slate-200 font-semibold">{key} Confusion Matrix</span>
+                  <span className="text-slate-200 font-semibold">{item.label}</span>
                   <label className="cursor-pointer text-[11px] text-cyan-400 hover:text-cyan-300">
                     [Upload PNG]
                     <input
                       type="file"
                       accept="image/*"
-                      onChange={(e) => handleArtifactImageUpload('confusion', key, e)}
+                      onChange={(e) => handleArtifactImageUpload(item.key, e)}
                       className="hidden"
                     />
                   </label>
                 </div>
                 {url ? (
-                  <img src={url} alt={`${key} confusion matrix`} className="w-full rounded border border-[#1E2D4A]" />
+                  <img src={url} alt={item.label} className="w-full rounded border border-[#1E2D4A]" />
                 ) : (
-                  <div className="h-36 rounded border border-dashed border-[#2C426B] bg-[#060A13] flex items-center justify-center text-[11px] font-mono text-slate-500 text-center px-4">
-                    Awaiting Kaggle confusion_matrix.png export
+                  <div className="h-32 rounded border border-dashed border-[#2C426B] bg-[#060A13] flex items-center justify-center text-[11px] font-mono text-slate-500 text-center px-4">
+                    Upload exported confusion_matrix.png
                   </div>
                 )}
               </div>
@@ -465,17 +804,6 @@ export default function ExperimentsPage() {
           })}
         </div>
       </section>
-    </div>
-  );
-}
-
-function EmptyChartPlaceholder({ title }) {
-  return (
-    <div className="h-64 rounded border border-dashed border-[#2C426B] bg-[#060A13] flex flex-col items-center justify-center text-center px-6 space-y-2">
-      <div className="text-xs font-mono text-slate-300">{title}</div>
-      <p className="text-[11px] text-slate-500 max-w-sm">
-        Upload a Kaggle JSON or CSV export above to populate real experimental bars and augmentation curves.
-      </p>
     </div>
   );
 }
