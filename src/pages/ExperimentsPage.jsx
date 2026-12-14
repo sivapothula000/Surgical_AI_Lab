@@ -26,8 +26,10 @@ import {
   Cpu,
   ArrowRight,
   AlertCircle,
+  X,
 } from 'lucide-react';
 import GalleryImageSlot from '../components/GalleryImageSlot';
+import ConfusionMatrixCard from '../components/ConfusionMatrixCard';
 import {
   EXPERIMENT_DATASET_INFO,
   MODEL_STATUSES,
@@ -41,6 +43,8 @@ import {
   GALLERY_QUALITATIVE_DISCLAIMER,
   RTDETR_GALLERY_PENDING_MESSAGE,
   GALLERY_CASES,
+  CONFUSION_MATRIX_COPY,
+  CONFUSION_MATRICES_CONFIG,
 } from '../data/experimentsGalleryData';
 import {
   KAGGLE_PLACEHOLDER_STATE,
@@ -65,9 +69,11 @@ export default function ExperimentsPage() {
 
   // Per-case manual upload overrides (preserves custom upload capability)
   const [uploadedGalleryImages, setUploadedGalleryImages] = useState({});
-  const [confusionMatrices, setConfusionMatrices] = useState(
-    KAGGLE_PLACEHOLDER_STATE.confusionMatrices
-  );
+  const [confusionMatrices, setConfusionMatrices] = useState({
+    yolov8n: null,
+    yolo11n: null,
+  });
+  const [enlargedMatrix, setEnlargedMatrix] = useState(null);
 
   const selectedCase =
     GALLERY_CASES.find((c) => c.id === selectedCaseId) || GALLERY_CASES[0];
@@ -171,7 +177,7 @@ export default function ExperimentsPage() {
     setImportedOverlay(null);
     setImportStatus(null);
     setUploadedGalleryImages({});
-    setConfusionMatrices(KAGGLE_PLACEHOLDER_STATE.confusionMatrices);
+    setConfusionMatrices({ yolov8n: null, yolo11n: null });
   };
 
   const v8 = ACTUAL_MODEL_RESULTS[0];
@@ -867,44 +873,105 @@ export default function ExperimentsPage() {
         </div>
       </section>
 
-      {/* Confusion Matrices Artifact Upload Slots */}
-      <section className="lab-panel p-4 space-y-3">
-        <h2 className="text-xs font-mono uppercase tracking-wider text-slate-200">
-          Exported Confusion Matrices (Upload Artifact PNGs)
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {[
-            { key: 'yolov8', label: 'YOLOv8n Confusion Matrix' },
-            { key: 'yolo11', label: 'YOLO11n Confusion Matrix' },
-            { key: 'rtdetr', label: 'RT-DETR-L (Future Work)' },
-          ].map((item) => {
-            const url = confusionMatrices[item.key];
-            return (
-              <div key={item.key} className="lab-subpanel p-3 space-y-2">
-                <div className="flex items-center justify-between text-xs font-mono">
-                  <span className="text-slate-200 font-semibold">{item.label}</span>
-                  <label className="cursor-pointer text-[11px] text-cyan-400 hover:text-cyan-300">
-                    [Upload PNG]
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => handleArtifactImageUpload(item.key, e)}
-                      className="hidden"
-                    />
-                  </label>
-                </div>
-                {url ? (
-                  <img src={url} alt={item.label} className="w-full rounded border border-[#1E2D4A]" />
-                ) : (
-                  <div className="h-32 rounded border border-dashed border-[#2C426B] bg-[#060A13] flex items-center justify-center text-[11px] font-mono text-slate-500 text-center px-4">
-                    Upload exported confusion_matrix.png
-                  </div>
-                )}
-              </div>
-            );
-          })}
+      {/* Exported Confusion Matrices */}
+      <section className="lab-panel p-4 space-y-4">
+        <div className="space-y-1 border-b border-[#1E2D4A] pb-3">
+          <h2 className="text-sm font-semibold text-slate-100">
+            Exported Confusion Matrices (Upload Artifact PNGs)
+          </h2>
+          <p className="text-xs text-slate-300 leading-relaxed">
+            {CONFUSION_MATRIX_COPY.intro}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <ConfusionMatrixCard
+            config={CONFUSION_MATRICES_CONFIG.yolov8n}
+            customUrl={confusionMatrices.yolov8n || confusionMatrices.yolov8}
+            onUploadCustom={(e) => handleArtifactImageUpload('yolov8n', e)}
+            onResetCustom={() =>
+              setConfusionMatrices((prev) => ({ ...prev, yolov8n: null, yolov8: null }))
+            }
+            onEnlarge={setEnlargedMatrix}
+          />
+
+          <ConfusionMatrixCard
+            config={CONFUSION_MATRICES_CONFIG.yolo11n}
+            customUrl={confusionMatrices.yolo11n || confusionMatrices.yolo11}
+            onUploadCustom={(e) => handleArtifactImageUpload('yolo11n', e)}
+            onResetCustom={() =>
+              setConfusionMatrices((prev) => ({ ...prev, yolo11n: null, yolo11: null }))
+            }
+            onEnlarge={setEnlargedMatrix}
+          />
+
+          {/* RT-DETR-L Strict Future Work Card */}
+          <div className="lab-subpanel p-3.5 space-y-3 border-amber-500/30 flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-mono font-bold text-amber-300">RT-DETR-L</span>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded border bg-amber-500/15 border-amber-500/40 text-amber-300">
+                FUTURE WORK
+              </span>
+            </div>
+
+            <div className="h-64 sm:h-72 rounded border border-dashed border-amber-500/35 bg-[#060A13] flex flex-col items-center justify-center text-center px-5 gap-2">
+              <Clock className="w-5 h-5 text-amber-400" />
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Training and independent test evaluation pending.
+              </p>
+            </div>
+
+            <div className="text-[10px] font-mono text-amber-300/80 flex items-center justify-between">
+              <span>Status: Pending evaluation</span>
+              <span>No matrix displayed</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="lab-subpanel p-3 text-xs text-slate-300 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <span>{CONFUSION_MATRIX_COPY.footerNote}</span>
+          <span className="text-[11px] font-mono text-slate-400">
+            {CONFUSION_MATRIX_COPY.modeNote}
+          </span>
         </div>
       </section>
+
+      {/* Click-to-Enlarge Confusion Matrix Modal */}
+      {enlargedMatrix && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={enlargedMatrix.title}
+          onClick={() => setEnlargedMatrix(null)}
+        >
+          <div
+            className="lab-panel max-w-4xl w-full p-4 space-y-3 border-cyan-500/40 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-[#1E2D4A] pb-2.5">
+              <h3 className="text-sm font-mono font-semibold text-slate-100">
+                {enlargedMatrix.title}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEnlargedMatrix(null)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-mono bg-[#10192B] border border-[#2C426B] text-slate-300 hover:text-white"
+              >
+                <X className="w-3.5 h-3.5" />
+                Close
+              </button>
+            </div>
+            <div className="bg-[#060A13] rounded border border-[#1E2D4A] p-2 flex items-center justify-center max-h-[78vh] overflow-auto">
+              <img
+                src={enlargedMatrix.src}
+                alt={enlargedMatrix.title}
+                className="max-w-full max-h-[74vh] object-contain block"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

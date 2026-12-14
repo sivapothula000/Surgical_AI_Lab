@@ -10,6 +10,44 @@ export const GALLERY_QUALITATIVE_DISCLAIMER =
 export const RTDETR_GALLERY_PENDING_MESSAGE =
   'RT-DETR-L dataset-specific training and prediction demonstration are pending.';
 
+export const CONFUSION_MATRIX_COPY = {
+  intro:
+    "A confusion matrix shows how the detection model's predictions compare with the ground-truth instrument classes, including correct detections, misclassifications and background-related errors.",
+  footerNote:
+    'These matrices are generated from the independent test-set evaluations of YOLOv8n and YOLO11n.',
+  modeNote:
+    'Raw matrices display prediction counts per class pair, whereas normalized matrices display normalized proportions.',
+};
+
+export const CONFUSION_MATRICES_CONFIG = {
+  yolov8n: {
+    key: 'yolov8n',
+    model: 'YOLOv8n',
+    statusBadge: 'TEST EVALUATED',
+    rawCandidates: [
+      '/images/confusion-matrices/yolov8n-confusion_matrix.png',
+      '/images/confusion-matrices/yolov8n-confusion-matrix.png',
+    ],
+    normalizedCandidates: [
+      '/images/confusion-matrices/yolov8n-confusion_matrix_normalized.png',
+      '/images/confusion-matrices/yolov8n-confusion-matrix-normalized.png',
+    ],
+  },
+  yolo11n: {
+    key: 'yolo11n',
+    model: 'YOLO11n',
+    statusBadge: 'TEST EVALUATED',
+    rawCandidates: [
+      '/images/confusion-matrices/yolo11n-confusion_matrix.png',
+      '/images/confusion-matrices/yolo11n-confusion-matrix.png',
+    ],
+    normalizedCandidates: [
+      '/images/confusion-matrices/yolo11n-confusion_matrix_normalized.png',
+      '/images/confusion-matrices/yolo11n-confusion-matrix-normalized.png',
+    ],
+  },
+};
+
 export const GALLERY_CASES = [
   {
     id: 'external-sample',
