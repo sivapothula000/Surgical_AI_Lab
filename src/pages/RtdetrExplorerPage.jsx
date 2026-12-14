@@ -51,6 +51,15 @@ export default function RtdetrExplorerPage() {
 
   const decoderRows = useMemo(() => getDecoderLayerState(decoderLayer), [decoderLayer]);
 
+  const stageEffect = useMemo(
+    () => ({
+      model: 'rtdetr',
+      stageId: activeStageId,
+      decoderLayer,
+    }),
+    [activeStageId, decoderLayer]
+  );
+
   const handleSelectStage = (id) => {
     const idx = RTDETR_STAGES_ORDER.indexOf(id);
     if (idx !== -1) setStageIndex(idx);
@@ -96,6 +105,10 @@ export default function RtdetrExplorerPage() {
             customImageUrl={customImageUrl}
             onUploadImage={setCustomImageUrl}
             onResetImage={() => setCustomImageUrl(null)}
+            model="rtdetr"
+            activeStageId={activeStageId}
+            decoderLayer={decoderLayer}
+            stageEffect={stageEffect}
           />
         </div>
       </div>

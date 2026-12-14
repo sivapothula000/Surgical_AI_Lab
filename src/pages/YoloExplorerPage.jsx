@@ -51,16 +51,16 @@ function getYoloStageTheory(stageId, version) {
   return theories[stageId] || '';
 }
 
-// Illustrative candidate boxes for interactive Stage 9 NMS explorer
+// Illustrative candidate boxes calibrated to frame tools for Decoupled Head, NMS, and Final stages
 const RAW_CANDIDATES = [
-  { id: 'g1', x: 0.28, y: 0.40, w: 0.16, h: 0.18, label: 'Grasper', conf: 0.94 },
-  { id: 'g2', x: 0.29, y: 0.41, w: 0.16, h: 0.17, label: 'Grasper', conf: 0.87 },
-  { id: 'g3', x: 0.26, y: 0.39, w: 0.17, h: 0.18, label: 'Grasper', conf: 0.76 },
-  { id: 'h1', x: 0.54, y: 0.32, w: 0.14, h: 0.17, label: 'Hook', conf: 0.92 },
-  { id: 'h2', x: 0.55, y: 0.33, w: 0.14, h: 0.16, label: 'Hook', conf: 0.81 },
-  { id: 's1', x: 0.49, y: 0.56, w: 0.15, h: 0.17, label: 'Scissors', conf: 0.89 },
-  { id: 's2', x: 0.50, y: 0.57, w: 0.15, h: 0.16, label: 'Scissors', conf: 0.71 },
-  { id: 'n1', x: 0.12, y: 0.22, w: 0.09, h: 0.09, label: 'Hook', conf: 0.21 },
+  { id: 'g1', x: 0.34, y: 0.34, w: 0.22, h: 0.21, label: 'Grasper', conf: 0.94, color: '#22D3EE' },
+  { id: 'g2', x: 0.35, y: 0.35, w: 0.22, h: 0.20, label: 'Grasper', conf: 0.87, color: '#22D3EE' },
+  { id: 'g3', x: 0.32, y: 0.33, w: 0.23, h: 0.22, label: 'Grasper', conf: 0.76, color: '#22D3EE' },
+  { id: 'h1', x: 0.55, y: 0.48, w: 0.08, h: 0.14, label: 'Hook', conf: 0.92, color: '#F97316' },
+  { id: 'h2', x: 0.56, y: 0.49, w: 0.08, h: 0.13, label: 'Hook', conf: 0.81, color: '#F97316' },
+  { id: 'g4', x: 0.48, y: 0.08, w: 0.13, h: 0.17, label: 'Grasper', conf: 0.89, color: '#22D3EE' },
+  { id: 'g5', x: 0.49, y: 0.09, w: 0.12, h: 0.16, label: 'Grasper', conf: 0.71, color: '#22D3EE' },
+  { id: 'n1', x: 0.15, y: 0.20, w: 0.09, h: 0.09, label: 'Hook', conf: 0.21, color: '#F97316' },
 ];
 
 function computeBoxIoU(a, b) {
@@ -128,6 +128,18 @@ export default function YoloExplorerPage() {
   const retainedFinalBoxes = useMemo(
     () => nmsEvaluated.filter((b) => b.status === 'retained'),
     [nmsEvaluated]
+  );
+
+  const stageEffect = useMemo(
+    () => ({
+      model: version,
+      stageId: activeStageId,
+      nmsEvaluated,
+      finalRetained: retainedFinalBoxes,
+      candidatePool: RAW_CANDIDATES.filter((b) => b.conf >= 0.25),
+      nmsHash: `${confThresh}-${iouThresh}`,
+    }),
+    [version, activeStageId, nmsEvaluated, retainedFinalBoxes, confThresh, iouThresh]
   );
 
   const handleSelectStage = (id) => {
@@ -198,6 +210,9 @@ export default function YoloExplorerPage() {
             customImageUrl={customImageUrl}
             onUploadImage={setCustomImageUrl}
             onResetImage={() => setCustomImageUrl(null)}
+            model={version}
+            activeStageId={activeStageId}
+            stageEffect={stageEffect}
           />
         </div>
       </div>

@@ -27,7 +27,7 @@ import {
   ArrowRight,
   AlertCircle,
 } from 'lucide-react';
-import SurgicalSceneCanvas from '../components/SurgicalSceneCanvas';
+import GalleryImageSlot from '../components/GalleryImageSlot';
 import {
   EXPERIMENT_DATASET_INFO,
   MODEL_STATUSES,
@@ -36,6 +36,12 @@ import {
   PERFORMANCE_INTERPRETATION,
   RTDETR_FUTURE_WORK,
 } from '../data/experimentResultsData';
+import {
+  GALLERY_INTRO_SENTENCE,
+  GALLERY_QUALITATIVE_DISCLAIMER,
+  RTDETR_GALLERY_PENDING_MESSAGE,
+  GALLERY_CASES,
+} from '../data/experimentsGalleryData';
 import {
   KAGGLE_PLACEHOLDER_STATE,
   KAGGLE_JSON_SCHEMA_TEMPLATE,
@@ -54,16 +60,18 @@ export default function ExperimentsPage() {
   const [importedOverlay, setImportedOverlay] = useState(null);
   const [importStatus, setImportStatus] = useState(null);
   const [classMetric, setClassMetric] = useState('map50');
-  const [selectedFrameId, setSelectedFrameId] = useState('frame_01');
+  const [selectedCaseId, setSelectedCaseId] = useState(GALLERY_CASES[0].id);
   const [galleryZoom, setGalleryZoom] = useState(1);
 
-  const [galleryFrames, setGalleryFrames] = useState(KAGGLE_PLACEHOLDER_STATE.galleryFrames);
+  // Per-case manual upload overrides (preserves custom upload capability)
+  const [uploadedGalleryImages, setUploadedGalleryImages] = useState({});
   const [confusionMatrices, setConfusionMatrices] = useState(
     KAGGLE_PLACEHOLDER_STATE.confusionMatrices
   );
 
-  const selectedFrame =
-    galleryFrames.find((f) => f.id === selectedFrameId) || galleryFrames[0];
+  const selectedCase =
+    GALLERY_CASES.find((c) => c.id === selectedCaseId) || GALLERY_CASES[0];
+  const caseOverrides = uploadedGalleryImages[selectedCase.id] || {};
 
   const classChartData = useMemo(
     () =>
@@ -83,7 +91,6 @@ export default function ExperimentsPage() {
       try {
         const parsed = JSON.parse(ev.target.result);
         setImportedOverlay(parsed);
-        if (parsed.galleryFrames) setGalleryFrames(parsed.galleryFrames);
         if (parsed.confusionMatrices) setConfusionMatrices(parsed.confusionMatrices);
         setImportStatus({
           type: 'success',
@@ -124,23 +131,20 @@ export default function ExperimentsPage() {
     reader.readAsText(file);
   };
 
-  const handlePredictionImageUpload = (modelKey, e) => {
+  const handlePredictionImageUpload = (slotKey, e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const url = URL.createObjectURL(file);
-    setGalleryFrames((prev) =>
-      prev.map((frame) =>
-        frame.id === selectedFrame.id
-          ? {
-              ...frame,
-              images: { ...frame.images, [modelKey]: url },
-            }
-          : frame
-      )
-    );
+    setUploadedGalleryImages((prev) => ({
+      ...prev,
+      [selectedCase.id]: {
+        ...(prev[selectedCase.id] || {}),
+        [slotKey]: url,
+      },
+    }));
     setImportStatus({
       type: 'success',
-      msg: `Loaded image for ${modelKey.toUpperCase()} (${file.name})`,
+      msg: `Loaded custom image for ${slotKey.toUpperCase()} (${file.name})`,
     });
   };
 
@@ -166,7 +170,7 @@ export default function ExperimentsPage() {
   const handleResetImported = () => {
     setImportedOverlay(null);
     setImportStatus(null);
-    setGalleryFrames(KAGGLE_PLACEHOLDER_STATE.galleryFrames);
+    setUploadedGalleryImages({});
     setConfusionMatrices(KAGGLE_PLACEHOLDER_STATE.confusionMatrices);
   };
 
@@ -664,25 +668,32 @@ export default function ExperimentsPage() {
       {/* Side-by-Side Exported Prediction Image Gallery */}
       <section className="lab-panel p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1E2D4A] pb-3">
-          <div>
-            <h2 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
-              <ImageIcon className="w-4 h-4 text-orange-400" />
-              Side-by-Side Prediction Image Gallery (Import Exported Outputs)
-            </h2>
-            <p className="text-xs text-slate-400">
-              Upload genuine exported test-set prediction PNG/JPG files for side-by-side comparison.
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-semibold text-slate-100 flex items-center gap-2">
+                <ImageIcon className="w-4 h-4 text-orange-400" />
+                Side-by-Side Prediction Image Gallery (Import Exported Outputs)
+              </h2>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300">
+                QUALITATIVE VISUAL DEMO
+              </span>
+            </div>
+            <p className="text-xs text-slate-300">{GALLERY_INTRO_SENTENCE}</p>
+            <p className="text-[11px] text-slate-400 font-mono">
+              {GALLERY_QUALITATIVE_DISCLAIMER}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <select
-              value={selectedFrame.id}
-              onChange={(e) => setSelectedFrameId(e.target.value)}
+              value={selectedCase.id}
+              onChange={(e) => setSelectedCaseId(e.target.value)}
+              aria-label="Select visual condition"
               className="bg-[#060A13] border border-[#2C426B] rounded px-2.5 py-1.5 text-xs font-mono text-slate-200"
             >
-              {galleryFrames.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.title}
+              {GALLERY_CASES.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
                 </option>
               ))}
             </select>
@@ -710,59 +721,149 @@ export default function ExperimentsPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {/* Compact Condition Selector Pills */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {GALLERY_CASES.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => setSelectedCaseId(c.id)}
+              className={`px-3 py-1.5 rounded text-xs font-mono border transition-colors ${
+                selectedCase.id === c.id
+                  ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200 font-semibold'
+                  : 'bg-[#060A13] border-[#1E2D4A] text-slate-400 hover:text-slate-200 hover:border-slate-600'
+              }`}
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Selected Condition Context & Synthetic Disclaimer */}
+        <div className="lab-subpanel p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <div className="space-y-0.5">
+            <span className="font-mono text-[10px] text-cyan-300 uppercase">
+              {selectedCase.badge}
+            </span>
+            <p className="text-slate-200">{selectedCase.description}</p>
+          </div>
+          {selectedCase.syntheticNotice && (
+            <span className="text-[11px] font-mono px-2.5 py-1 rounded bg-amber-500/10 border border-amber-500/30 text-amber-200 shrink-0">
+              {selectedCase.syntheticNotice}
+            </span>
+          )}
+        </div>
+
+        {/* 4-Panel Responsive Comparison Grid: Original Input | YOLOv8n | YOLO11n | RT-DETR-L */}
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+          {/* Original Input Reference */}
+          <div className="lab-subpanel p-3 space-y-2.5 border-slate-700/80">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-mono font-bold text-slate-200">
+                Original Input Image
+              </span>
+              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#060A13] border border-[#1E2D4A] text-slate-300">
+                {selectedCase.isSynthetic ? 'SYNTHETIC INPUT' : 'INPUT FRAME'}
+              </span>
+            </div>
+
+            <GalleryImageSlot
+              customUrl={caseOverrides.input}
+              candidates={selectedCase.inputCandidates}
+              alt={`${selectedCase.label} original input`}
+              pendingLabel="Input image pending"
+              zoom={galleryZoom}
+            />
+
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <label className="cursor-pointer inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded bg-[#060A13] hover:bg-[#162138] border border-[#2C426B] text-slate-300">
+                <Upload className="w-3 h-3" />
+                Load Input Image
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => handlePredictionImageUpload('input', e)}
+                  className="hidden"
+                />
+              </label>
+              <span className="text-[10px] font-mono text-slate-500">
+                Unannotated reference
+              </span>
+            </div>
+          </div>
+
+          {/* YOLOv8n & YOLO11n Actual Checkpoint Prediction Cards */}
           {[
-            { key: 'yolov8', name: 'YOLOv8n', color: 'text-cyan-300', border: 'border-cyan-500/30', note: 'Evaluated' },
-            { key: 'yolo11', name: 'YOLO11n', color: 'text-blue-300', border: 'border-blue-500/30', note: 'Evaluated' },
-            { key: 'rtdetr', name: 'RT-DETR-L', color: 'text-amber-300', border: 'border-amber-500/30', note: 'Future Work' },
-          ].map((m) => {
-            const customUrl = selectedFrame.images?.[m.key];
-            return (
-              <div key={m.key} className={`lab-subpanel p-3 space-y-2.5 ${m.border}`}>
-                <div className="flex items-center justify-between">
-                  <span className={`text-xs font-mono font-bold ${m.color}`}>{m.name}</span>
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#060A13] border border-[#1E2D4A] text-slate-400">
-                    {customUrl ? 'IMPORTED PNG/JPG' : m.note.toUpperCase()}
-                  </span>
-                </div>
-
-                <div className="overflow-hidden rounded border border-[#1E2D4A] bg-[#060A13]">
-                  <div
-                    style={{
-                      transform: `scale(${galleryZoom})`,
-                      transformOrigin: 'center center',
-                    }}
-                    className="transition-transform duration-200"
-                  >
-                    <SurgicalSceneCanvas
-                      width={380}
-                      height={240}
-                      sceneId={selectedFrame.sceneId}
-                      customImageUrl={customUrl}
-                      finalBoxes={[]}
-                      className="w-full h-auto border-0"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <label className="cursor-pointer inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded bg-[#060A13] hover:bg-[#162138] border border-[#2C426B] text-slate-300">
-                    <Upload className="w-3 h-3" />
-                    Load {m.name} Image
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => handlePredictionImageUpload(m.key, e)}
-                      className="hidden"
-                    />
-                  </label>
-                  <span className="text-[10px] font-mono text-slate-500">
-                    {customUrl ? 'Imported file' : 'No fabricated boxes'}
-                  </span>
-                </div>
+            {
+              key: 'yolov8n',
+              name: 'YOLOv8n',
+              color: 'text-cyan-300',
+              border: 'border-cyan-500/30',
+              candidates: selectedCase.yolov8nCandidates,
+            },
+            {
+              key: 'yolo11n',
+              name: 'YOLO11n',
+              color: 'text-blue-300',
+              border: 'border-blue-500/30',
+              candidates: selectedCase.yolo11nCandidates,
+            },
+          ].map((m) => (
+            <div key={m.key} className={`lab-subpanel p-3 space-y-2.5 ${m.border}`}>
+              <div className="flex items-center justify-between">
+                <span className={`text-xs font-mono font-bold ${m.color}`}>{m.name}</span>
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
+                  CHECKPOINT OUTPUT
+                </span>
               </div>
-            );
-          })}
+
+              <GalleryImageSlot
+                customUrl={caseOverrides[m.key]}
+                candidates={m.candidates}
+                alt={`${m.name} prediction on ${selectedCase.label}`}
+                pendingLabel="Prediction pending"
+                zoom={galleryZoom}
+              />
+
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <label className="cursor-pointer inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded bg-[#060A13] hover:bg-[#162138] border border-[#2C426B] text-slate-300">
+                  <Upload className="w-3 h-3" />
+                  Load {m.name} Image
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => handlePredictionImageUpload(m.key, e)}
+                    className="hidden"
+                  />
+                </label>
+                <span className="text-[10px] font-mono text-slate-500">
+                  Actual exported file
+                </span>
+              </div>
+            </div>
+          ))}
+
+          {/* RT-DETR-L Strict Future Work Slot (No fake outputs / no conceptual illustrations) */}
+          <div className="lab-subpanel p-3 space-y-2.5 border-amber-500/30 flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-mono font-bold text-amber-300">RT-DETR-L</span>
+              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300">
+                FUTURE WORK
+              </span>
+            </div>
+
+            <div className="rounded border border-dashed border-amber-500/35 bg-[#060A13] aspect-[16/10] flex flex-col items-center justify-center text-center px-4 gap-2">
+              <Clock className="w-5 h-5 text-amber-400" />
+              <p className="text-xs text-slate-300 leading-relaxed">
+                {RTDETR_GALLERY_PENDING_MESSAGE}
+              </p>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-1 text-[10px] font-mono text-amber-300/80">
+              <span>Training: Not completed</span>
+              <span>No synthetic output shown</span>
+            </div>
+          </div>
         </div>
       </section>
 
